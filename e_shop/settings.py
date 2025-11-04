@@ -92,7 +92,8 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-CART_SESSION_ID = 'cart'
+
+
 
 
 # Internationalization
@@ -123,3 +124,11 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
 AUTH_USER_MODEL = 'users_auth.CustomUser'
+
+
+
+# Настройки сессии
+CART_SESSION_ID = 'cart'
+
+SESSION_COOKIE_AGE = 1209600  # 2 недели в секундах
+SESSION_SAVE_EVERY_REQUEST = True  # Обновлять время сессии при каждом запросе

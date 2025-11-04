@@ -10,5 +10,5 @@ app_name = 'users_auth'
 urlpatterns = [
     path('signup/', views.signup_view, name='signup'),
     path('login/', views.login_view, name='login'),
-    path('logout/', LogoutView.as_view(next_page='main:main_page'), name='logout'),
+    path('logout/', views.logout_view, name='logout'),
 ]
