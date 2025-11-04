@@ -8,7 +8,7 @@ class SignUpForm(UserCreationForm):
 
     class Meta:
         model = CustomUser
-        fields = ('username', 'email', 'password1', 'password2', 'age')
+        fields = ('username', 'email', 'password1', 'password2')
 
 class LoginForm(AuthenticationForm):
     username = forms.CharField(label='User name')

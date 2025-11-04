@@ -264,9 +264,7 @@
                             </div>
                             <div class="username">{{ user.username }}</div>
                             <div class="user-email">{{ user.email }}</div>
-                            {% if user.age %}
-                                <div class="user-age">Age: {{ user.age }}</div>
-                            {% endif %}
+                            
                             <form method="post" action="{% url 'users_auth:logout' %}" class="logout-form">
                                 {% csrf_token %}
                                 <button type="submit" class="logout-btn">
