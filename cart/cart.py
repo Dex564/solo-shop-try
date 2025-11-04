@@ -1,100 +1,141 @@
 from django.conf import settings
 from main.models import Product
+from .models import Cart as CartModel, CartItem
 
 class Cart:
     def __init__(self, request):
         self.session = request.session
+        self.request = request
         self.user = request.user
         
-        # Ключ корзины зависит от пользователя,  раньше было:
-        # cart = self.session.get(settings.CART_SESSION_ID)
-
-        if self.user.is_authenticated:
-            cart_key = f"{settings.CART_SESSION_ID}_user_{self.user.id}"
-        else:
-            cart_key = f"{settings.CART_SESSION_ID}_anonymous"
+        # Для сессионной корзины
+        self.session_cart_key = f"{settings.CART_SESSION_ID}_session"
+        session_cart = self.session.get(self.session_cart_key, {})
+        self.session_cart = session_cart
         
-        cart = self.session.get(cart_key)
-        if not cart:
-            cart = self.session[cart_key] = {}
-        self.cart = cart
-        self.cart_key = cart_key
+        # Для БД корзины
+        self.db_cart = None
+        if self.user.is_authenticated:
+            self.db_cart, created = CartModel.objects.get_or_create(user=self.user)
 
     def add(self, product, quantity=1, update_quantity=False):
         product_id = str(product.id)
         
-        if product_id not in self.cart:
-            self.cart[product_id] = {
-                'quantity': 0,
-                'price': str(product.price),
-                'name': product.name
-            }
-        
-        if update_quantity:
-            self.cart[product_id]['quantity'] = quantity
+        if self.user.is_authenticated and self.db_cart:
+            # Работаем с БД
+            cart_item, created = CartItem.objects.get_or_create(
+                cart=self.db_cart,
+                product=product,
+                defaults={'quantity': quantity}
+            )
+            
+            if not created:
+                if update_quantity:
+                    cart_item.quantity = quantity
+                else:
+                    cart_item.quantity += quantity
+                cart_item.save()
         else:
-            self.cart[product_id]['quantity'] += quantity
-        
-        self.save()
+            # Работаем с сессией
+            if product_id not in self.session_cart:
+                self.session_cart[product_id] = {
+                    'quantity': 0,
+                    'price': str(product.price),
+                    'name': product.name
+                }
+            
+            if update_quantity:
+                self.session_cart[product_id]['quantity'] = quantity
+            else:
+                self.session_cart[product_id]['quantity'] += quantity
+            
+            self._save_session()
 
     def remove(self, product):
         product_id = str(product.id)
-        if product_id in self.cart:
-            del self.cart[product_id]
-            self.save()
+        
+        if self.user.is_authenticated and self.db_cart:
+            CartItem.objects.filter(cart=self.db_cart, product=product).delete()
+        else:
+            if product_id in self.session_cart:
+                del self.session_cart[product_id]
+                self._save_session()
 
     def __iter__(self):
-        product_ids = self.cart.keys()
-        products = Product.objects.filter(id__in=product_ids)
-        cart = self.cart.copy()
-        
-        for product in products:
-            cart[str(product.id)]['product'] = product
-        
-        for item in cart.values():
-            item['total_price'] = float(item['price']) * item['quantity']
-            yield item
+        if self.user.is_authenticated and self.db_cart:
+            # Данные из БД
+            for item in self.db_cart.items.select_related('product').all():
+                yield {
+                    'product': item.product,
+                    'quantity': item.quantity,
+                    'price': float(item.product.price),
+                    'total_price': item.get_total_price(),
+                    'name': item.product.name
+                }
+        else:
+            # Данные из сессии
+            product_ids = self.session_cart.keys()
+            products = Product.objects.filter(id__in=product_ids)
+            product_dict = {str(product.id): product for product in products}
+            
+            for product_id, item_data in self.session_cart.items():
+                product = product_dict.get(product_id)
+                if product:
+                    yield {
+                        'product': product,
+                        'quantity': item_data['quantity'],
+                        'price': float(item_data['price']),
+                        'total_price': float(item_data['price']) * item_data['quantity'],
+                        'name': item_data['name']
+                    }
 
     def __len__(self):
-        return sum(item['quantity'] for item in self.cart.values())
+        if self.user.is_authenticated and self.db_cart:
+            return self.db_cart.get_total_quantity()
+        else:
+            return sum(item['quantity'] for item in self.session_cart.values())
 
     def get_total_price(self):
-        return sum(float(item['price']) * item['quantity'] for item in self.cart.values())
+        if self.user.is_authenticated and self.db_cart:
+            return self.db_cart.get_total_price()
+        else:
+            return sum(float(item['price']) * item['quantity'] for item in self.session_cart.values())
 
     def clear(self):
-        del self.session[self.cart_key]
-        self.save()
+        if self.user.is_authenticated and self.db_cart:
+            self.db_cart.items.all().delete()
+        else:
+            self.session_cart = {}
+            self._save_session()
 
-    def save(self):
+    def _save_session(self):
+        self.session[self.session_cart_key] = self.session_cart
         self.session.modified = True
 
     def merge_carts(self, user):
+        """Объединяет сессионную корзину с БД корзиной при логине"""
+        if not self.session_cart:
+            return
+            
+        # Получаем или создаем корзину пользователя
+        db_cart, created = CartModel.objects.get_or_create(user=user)
         
-        anonymous_key = f"{settings.CART_SESSION_ID}_anonymous"
-        user_key = f"{settings.CART_SESSION_ID}_user_{user.id}"
-        
-        # Получаем анонимную корзину
-        anonymous_cart = self.session.get(anonymous_key, {})
-        
-        # Получаем пользовательскую корзину (если есть)
-        user_cart = self.session.get(user_key, {})
-        
-        # Объединяем корзины
-        for product_id, item_data in anonymous_cart.items():
-            if product_id in user_cart:
-                # Если товар уже есть в пользовательской корзине, суммируем количество
-                user_cart[product_id]['quantity'] += item_data['quantity']
+        # Объединяем товары
+        for product_id, item_data in self.session_cart.items():
+            product = Product.objects.get(id=product_id)
+            cart_item, created = CartItem.objects.get_or_create(
+                cart=db_cart,
+                product=product
+            )
+            if created:
+                cart_item.quantity = item_data['quantity']
             else:
-                # Если товара нет, добавляем его
-                user_cart[product_id] = item_data.copy()
+                cart_item.quantity += item_data['quantity']
+            cart_item.save()
         
-        # Сохраняем объединенную корзину
-        self.session[user_key] = user_cart
-        self.cart = user_cart
-        self.cart_key = user_key
+        # Очищаем сессионную корзину
+        self.session_cart = {}
+        self._save_session()
         
-        # Удаляем анонимную корзину
-        if anonymous_key in self.session:
-            del self.session[anonymous_key]
-        
-        self.save()
+        # Обновляем ссылку на БД корзину
+        self.db_cart = db_cart
