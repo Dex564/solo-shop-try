@@ -1,0 +1,513 @@
+{% extends "main/base.html" %}
+
+{% block title %}All Products{% endblock title %}
+
+{% block content %}
+<div class="container-fluid px-3">
+    <!-- Заголовок с анимацией -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1 class="display-6 fw-bold text-dark mb-2 animate-fade-in">
+                <i class="bi bi-grid-3x3-gap-fill text-danger me-2"></i>
+                Products List
+            </h1>
+            <p class="text-muted animate-slide-up">Discover our exclusive collection</p>
+        </div>
+    </div>
+
+    <!-- Сетка товаров - растянутые карточки -->
+    <div class="row g-3">
+        {% for product in products %}
+        <div class="col-xl-4 col-lg-4 col-md-6 col-12 d-flex">
+            <div class="card product-card h-100 border-0 shadow-sm animate-card w-100">
+                <!-- Изображение товара -->
+                <div class="card-img-wrapper position-relative overflow-hidden">
+                    <img class="card-img-top product-image" src="{{product.main_image.url}}" alt="{{product.name}}"
+                        style="height: 300px; object-fit: cover;">
+                    <!-- Бейдж категории -->
+                    <div class="position-absolute top-0 end-0 m-3">
+                        <span class="badge category-badge bg-dark bg-opacity-85 px-3 py-2">{{product.category}}</span>
+                    </div>
+                    <!-- Затемнение при наведении -->
+                    <div class="image-overlay"></div>
+                </div>
+
+                <!-- Тело карточки -->
+                <div class="card-body d-flex flex-column p-4">
+                    <!-- Название товара -->
+                    <a class="text-decoration-none" href="{{product.get_absolute_url}}">
+                        <h5 class="card-title product-title fw-bold text-dark mb-3 line-clamp-2">
+                            {{product.name}}
+                        </h5>
+                    </a>
+                    
+                    <!-- Описание (если есть) -->
+                    {% if product.description %}
+                    <p class="card-text text-muted mb-3 line-clamp-3 flex-grow-1">
+                        {{product.description|truncatewords:20}}
+                    </p>
+                    {% endif %}
+
+                    <!-- Цена и кнопка -->
+                    <div class="mt-auto">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="h3 mb-0 text-danger fw-bold">{{product.price}} $</span>
+                            <div class="rating d-flex align-items-center">
+                                <i class="bi bi-star-fill text-warning me-1"></i>
+                                <span class="text-muted">4.8</span>
+                            </div>
+                        </div>
+                        <form action="{% url "cart:cart_add" product.id %}" method= "post" >
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-add-cart w-100 py-3">
+                                <i class="bi bi-cart-plus me-2"></i>
+                                В корзину
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <!-- Сообщение если нет товаров -->
+        <div class="col-12 text-center py-5">
+            <div class="empty-state animate-fade-in">
+                <i class="bi bi-inbox display-1 text-muted"></i>
+                <h4 class="text-muted mt-3">Товары не найдены</h4>
+                <p class="text-muted">Попробуйте изменить параметры поиска</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+    /* Анимации */
+    .animate-fade-in {
+        animation: fadeIn 0.8s ease-out;
+    }
+    
+    .animate-slide-up {
+        animation: slideUp 0.6s ease-out;
+    }
+    
+    .animate-card {
+        animation: cardAppear 0.5s ease-out;
+        animation-fill-mode: both;
+    }
+    
+    @keyframes cardAppear {
+        from {
+            opacity: 0;
+            transform: translateY(30px) scale(0.95);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+    
+    @keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* Карточка товара - растянутая */
+    .product-card {
+        background: linear-gradient(145deg, #ffffff 0%, #f8f9fa 100%);
+        border-radius: 20px;
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        overflow: hidden;
+        position: relative;
+        min-height: 520px;
+    }
+    
+    .product-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, var(--primary-color), #ff6b6b);
+        transform: scaleX(0);
+        transition: transform 0.3s ease;
+    }
+    
+    .product-card:hover {
+        transform: translateY(-10px) scale(1.02);
+        box-shadow: 0 20px 40px rgba(220, 53, 69, 0.25);
+    }
+    
+    .product-card:hover::before {
+        transform: scaleX(1);
+    }
+
+    /* Обертка изображения */
+    .card-img-wrapper {
+        border-radius: 16px 16px 0 0;
+        background: var(--dark-color);
+        height: 300px;
+    }
+    
+    .product-image {
+        transition: all 0.4s ease;
+        border-radius: 16px 16px 0 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .product-card:hover .product-image {
+        transform: scale(1.1);
+    }
+    
+    .image-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(
+            to bottom,
+            transparent 0%,
+            rgba(26, 26, 26, 0.2) 100%
+        );
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+    
+    .product-card:hover .image-overlay {
+        opacity: 1;
+    }
+
+    /* Бейдж категории */
+    .category-badge {
+        font-size: 0.8rem;
+        font-weight: 600;
+        border-radius: 25px;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    /* Название товара */
+    .product-title {
+        transition: color 0.3s ease;
+        line-height: 1.3;
+        font-size: 1.3rem;
+        min-height: 3.2em;
+    }
+    
+    .product-title:hover {
+        color: var(--primary-color) !important;
+    }
+    
+    .line-clamp-2 {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    
+    .line-clamp-3 {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* Кнопка добавления в корзину */
+    .btn-add-cart {
+        background: linear-gradient(135deg, var(--primary-color) 0%, #c82333 100%);
+        border: none;
+        color: white;
+        padding: 16px 24px;
+        border-radius: 14px;
+        font-weight: 700;
+        font-size: 1.1rem;
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .btn-add-cart::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+        transition: left 0.6s ease;
+    }
+    
+    .btn-add-cart:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 30px rgba(220, 53, 69, 0.6);
+        color: white;
+    }
+    
+    .btn-add-cart:hover::before {
+        left: 100%;
+    }
+
+    /* Состояние пустого списка */
+    .empty-state {
+        opacity: 0;
+        animation: fadeIn 1s ease 0.3s forwards;
+    }
+
+    /* Задержки анимации для карточек */
+    .animate-card:nth-child(1) { animation-delay: 0.1s; }
+    .animate-card:nth-child(2) { animation-delay: 0.2s; }
+    .animate-card:nth-child(3) { animation-delay: 0.3s; }
+    .animate-card:nth-child(4) { animation-delay: 0.4s; }
+    .animate-card:nth-child(5) { animation-delay: 0.5s; }
+    .animate-card:nth-child(6) { animation-delay: 0.6s; }
+
+    /* Улучшенная адаптивность */
+    @media (max-width: 1400px) {
+        .container-fluid {
+            padding: 0 20px;
+        }
+    }
+    
+    @media (max-width: 1200px) {
+        .product-card {
+            min-height: 500px;
+        }
+        
+        .card-img-wrapper {
+            height: 280px;
+        }
+        
+        .product-title {
+            font-size: 1.2rem;
+        }
+    }
+    
+    @media (max-width: 992px) {
+        /* На планшетах 2 карточки в ряду */
+        .col-md-6 {
+            flex: 0 0 auto;
+            width: 50%;
+        }
+        
+        .product-card {
+            min-height: 480px;
+        }
+        
+        .card-img-wrapper {
+            height: 260px;
+        }
+        
+        .card-body {
+            padding: 1.5rem;
+        }
+        
+        .btn-add-cart {
+            font-size: 1rem;
+            padding: 14px 20px;
+        }
+    }
+    
+    @media (max-width: 768px) {
+        .container-fluid {
+            padding: 0 15px;
+        }
+        
+        .blk-content {
+            padding: 1rem;
+        }
+        
+        h1.display-6 {
+            font-size: 1.8rem;
+        }
+        
+        /* На мобильных 1 карточка в ряду */
+        .col-12 {
+            flex: 0 0 auto;
+            width: 100%;
+        }
+        
+        .product-card {
+            min-height: auto;
+            margin-bottom: 1.5rem;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .card-img-wrapper {
+            height: 250px;
+        }
+        
+        .product-title {
+            font-size: 1.3rem;
+        }
+    }
+    
+    @media (max-width: 576px) {
+        .product-card {
+            min-height: auto;
+            border-radius: 16px;
+        }
+        
+        .card-body {
+            padding: 1.25rem;
+        }
+        
+        .btn-add-cart {
+            padding: 12px 16px;
+            font-size: 1rem;
+        }
+        
+        .h3 {
+            font-size: 1.5rem;
+        }
+    }
+
+    /* Гарантируем, что карточки растягиваются */
+    .d-flex > .product-card {
+        flex: 1;
+    }
+</style>
+
+<script>
+    // Добавляем интерактивность для кнопок корзины
+    document.addEventListener('DOMContentLoaded', function() {
+        const addToCartButtons = document.querySelectorAll('.btn-add-cart');
+        
+        addToCartButtons.forEach(button => {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation(); // Добавляем эту строку!
+                
+                const form = this.closest('form');
+                const url = form.action;
+                const csrfToken = form.querySelector('[name=csrfmiddlewaretoken]').value;
+                
+                // Анимация клика
+                this.style.transform = 'scale(0.95)';
+                const originalText = this.innerHTML;
+                const originalBackground = this.style.background;
+                
+                // Отправка AJAX запроса
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRFToken': csrfToken,
+                    },
+                    body: new FormData(form)
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        // Успешное добавление
+                        this.innerHTML = '<i class="bi bi-check2 me-2"></i>Добавлено!';
+                        this.style.background = 'linear-gradient(135deg, #28a745 0%, #20c997 100%)';
+                        
+                        // Обновляем счетчик корзины в шапке сайта
+                        updateCartCounter(data.cart_total_items);
+                        
+                        // Показываем уведомление
+                        showNotification(data.message, 'success');
+                    } else {
+                        throw new Error('Server returned error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    this.innerHTML = '<i class="bi bi-x-circle me-2"></i>Ошибка!';
+                    this.style.background = 'linear-gradient(135deg, #dc3545 0%, #c82333 100%)';
+                    
+                    // Если AJAX не работает, отправляем форму обычным способом
+                    setTimeout(() => {
+                        form.submit();
+                    }, 1500);
+                })
+                .finally(() => {
+                    setTimeout(() => {
+                        this.innerHTML = originalText;
+                        this.style.transform = '';
+                        this.style.background = originalBackground;
+                    }, 2000);
+                });
+            });
+        });
+        
+        function updateCartCounter(totalItems) {
+            // Обновляем счетчик в шапке сайта
+            const cartCounter = document.querySelector('.cart-counter, .cart-count, #cart-count');
+            if (cartCounter) {
+                cartCounter.textContent = totalItems;
+                // Анимация обновления счетчика
+                cartCounter.style.transform = 'scale(1.3)';
+                setTimeout(() => {
+                    cartCounter.style.transform = 'scale(1)';
+                }, 300);
+            }
+        }
+        
+        function showNotification(message, type = 'success') {
+            // Удаляем предыдущие уведомления
+            const existingNotifications = document.querySelectorAll('.custom-notification');
+            existingNotifications.forEach(notification => notification.remove());
+            
+            // Создаем красивое уведомление
+            const notification = document.createElement('div');
+            notification.className = `custom-notification alert alert-${type} alert-dismissible fade show position-fixed`;
+            notification.style.cssText = `
+                top: 20px;
+                right: 20px;
+                z-index: 9999;
+                min-width: 300px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            `;
+            notification.innerHTML = `
+                <strong>${type === 'success' ? '✓' : '✗'}</strong> ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Автоматически скрываем через 3 секунды
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 3000);
+        }
+        
+        // Анимация при скролле
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+        
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.animationPlayState = 'running';
+                }
+            });
+        }, observerOptions);
+        
+        document.querySelectorAll('.animate-card').forEach(card => {
+            observer.observe(card);
+        });
+    });
+</script>
+{% endblock content %}
